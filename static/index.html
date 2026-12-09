@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Signal Desk · AI research desk for Indian investors</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="disclaimer" id="disclaimer">⚠ Education only, not investment advice. Paper trades only. Forecasts are probabilities, not promises. Markets carry risk.</div>
+
+<header class="top">
+  <div class="brand">
+    <div class="logo">◢</div>
+    <div>
+      <h1>Signal Desk</h1>
+      <p>Right. Sourced. Hard to fool.</p>
+    </div>
+  </div>
+  <div class="status">
+    <span class="pill" id="pill-llm">Gemini …</span>
+    <span class="pill" id="pill-cost" title="Estimated Gemini spend this session">₹/$ 0.000</span>
+    <span class="pill" id="pill-calls" title="LLM calls (cached calls are free)">0 calls</span>
+  </div>
+</header>
+
+<main class="grid">
+  <!-- LEFT: watchlist -->
+  <aside class="col left">
+    <section class="card">
+      <h3>Watchlist <small>Nifty 50 leaders</small></h3>
+      <div id="watchlist" class="watch"></div>
+      <button class="btn ghost wide" id="btn-watch">Run desk on whole watchlist</button>
+      <div class="bar-wrap hidden" id="watch-progress"><div class="bar"><i id="watch-bar"></i></div><small id="watch-text"></small></div>
+    </section>
+    <section class="card tiny">
+      <h3>How it works</h3>
+      <ol class="how">
+        <li>Reads prices, fundamentals, news</li>
+        <li>Scans every item for manipulation</li>
+        <li>Analysts → Bull / Bear / Skeptic debate</li>
+        <li>Judge commits to a probability</li>
+        <li>Every claim is checked against its source</li>
+        <li>Risk limits shape a paper portfolio</li>
+      </ol>
+    </section>
+  </aside>
+
+  <!-- CENTER -->
+  <section class="col center">
+    <div class="card hero">
+      <div class="hero-top">
+        <div>
+          <div class="eyebrow" id="h-sector">Select a stock</div>
+          <h2 id="h-name">Signal Desk</h2>
+          <div class="chips" id="h-metrics"></div>
+        </div>
+        <div class="run">
+          <button class="btn primary" id="btn-run">▶ Run research desk</button>
+          <small id="h-secs"></small>
+        </div>
+      </div>
+      <ol class="timeline" id="timeline">
+        <li data-s="ingest"><b>1</b><span>Ingest</span></li>
+        <li data-s="sanitize"><b>2</b><span>Sanitize</span></li>
+        <li data-s="analysts"><b>3</b><span>Analysts</span></li>
+        <li data-s="debate"><b>4</b><span>Debate</span></li>
+        <li data-s="judge"><b>5</b><span>Judge</span></li>
+        <li data-s="forecast"><b>6</b><span>Forecast</span></li>
+        <li data-s="explain"><b>7</b><span>Explain</span></li>
+      </ol>
+      <div id="stage-msg" class="stage-msg"></div>
+      <div id="errors"></div>
+    </div>
+
+    <div class="card" id="c-forecast">
+      <h3>Forecast <small>probability it beats the Nifty 50 over the next 4 weeks</small></h3>
+      <div id="forecast" class="empty">Run the desk to see a forecast.</div>
+    </div>
+
+    <div class="card hidden" id="c-diff"></div>
+
+    <div class="card" id="c-thesis">
+      <h3>Debate &amp; verdict</h3>
+      <div id="debate" class="empty">The Bull, Bear and Skeptic agents will argue here, then the Judge decides.</div>
+    </div>
+
+    <div class="card" id="c-cites">
+      <h3>Sourced claims <small>click a citation to read the exact passage</small></h3>
+      <div id="claims" class="empty">Every claim will be listed with a source. Claims that fail the check are shown struck through.</div>
+    </div>
+
+    <div class="card" id="c-security">
+      <h3>Security log <small>items kept out of the analysis</small></h3>
+      <div id="security" class="empty">Nothing quarantined yet.</div>
+    </div>
+  </section>
+
+  <!-- RIGHT -->
+  <aside class="col right">
+    <section class="card" id="c-shock">
+      <h3>Live feed &amp; Market Shock <small>judges: add anything, then re-run</small></h3>
+      <div class="shock-btns">
+        <button class="btn real" data-preset="real" title="Official RBI rate hike (simulated drill)">📈 Real shock<br><small>RBI rate hike</small></button>
+        <button class="btn fake" data-preset="fake" title="Unverified fraud rumour (simulated drill)">🕵 Fake shock<br><small>fraud rumour</small></button>
+        <button class="btn poison" data-preset="poison" title="Hidden prompt injection (simulated drill)">☠ Poisoned doc<br><small>hidden instructions</small></button>
+      </div>
+      <details class="addform" open>
+        <summary>Add your own item to the feed</summary>
+        <label>Applies to
+          <select id="f-ticker"></select>
+        </label>
+        <label>Source (who published it?)
+          <input id="f-source" placeholder="e.g. Reuters, RBI press release, @random_handle">
+        </label>
+        <label>Link (optional)
+          <input id="f-url" placeholder="https://…">
+        </label>
+        <label>Text
+          <textarea id="f-text" rows="4" placeholder="Paste a headline, filing excerpt, tweet or whole document…"></textarea>
+        </label>
+        <div class="row">
+          <button class="btn" id="btn-add">Add &amp; verify</button>
+          <button class="btn primary" id="btn-rerun">↻ Re-run analysis</button>
+          <button class="btn ghost" id="btn-reset" title="Remove drill and user-added items">Reset</button>
+        </div>
+      </details>
+      <div id="shock-result"></div>
+    </section>
+
+    <section class="card" id="c-explain">
+      <h3>In plain language
+        <span class="seg"><button class="on" data-lang="en">English</button><button data-lang="hi">हिन्दी</button></span>
+      </h3>
+      <div id="explain" class="empty">A first-time-investor explanation will appear here.</div>
+      <div class="row"><button class="btn ghost" id="btn-speak">🔊 Listen</button><button class="btn ghost" id="btn-explain">Explain this</button></div>
+    </section>
+
+    <section class="card" id="c-portfolio">
+      <h3>Paper portfolio <small>₹10,00,000 virtual · risk-limited</small></h3>
+      <div id="portfolio" class="empty">Run the watchlist to build a risk-managed paper portfolio.</div>
+    </section>
+  </aside>
+</main>
+
+<footer class="foot">
+  <span id="foot-disc"></span>
+  <span>Data: Yahoo Finance (yfinance), Google News RSS · Models: <span id="foot-models"></span></span>
+</footer>
+
+<div class="drawer hidden" id="drawer">
+  <div class="drawer-in">
+    <button class="x" id="drawer-x">✕</button>
+    <h4 id="d-title"></h4>
+    <div class="meta" id="d-meta"></div>
+    <div id="d-body"></div>
+    <a id="d-link" target="_blank" rel="noopener noreferrer"></a>
+  </div>
+</div>
+<div class="toast hidden" id="toast"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>

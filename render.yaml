@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: signal-desk
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --worker-class gthread --threads 8 --workers 1 --timeout 180 --bind 0.0.0.0:$PORT
+    healthCheckPath: /healthz
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.6-flash,gemini-3.5-flash-lite
+      - key: GEMINI_FAST_MODEL
+        value: gemini-3.5-flash-lite,gemini-3.1-flash-lite
+      - key: PYTHON_VERSION
+        value: 3.12.7

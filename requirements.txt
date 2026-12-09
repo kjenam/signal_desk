@@ -1,0 +1,9 @@
+flask>=3.0
+requests>=2.31
+python-dotenv>=1.0
+yfinance>=0.2.50
+feedparser>=6.0
+pandas
+numpy
+gunicorn>=22.0
+pytest
