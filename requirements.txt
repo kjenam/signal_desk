@@ -6,4 +6,3 @@ feedparser>=6.0
 pandas
 numpy
 gunicorn>=22.0
-pytest

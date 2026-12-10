@@ -3,6 +3,7 @@
 Models are declared in the README. tier="fast" is for sanitising / extraction / analysts,
 tier="smart" is for the judge and the explainer.
 """
+
 import hashlib
 import json
 import os
@@ -110,13 +111,19 @@ def call_json(system, prompt, tier="fast", max_tokens=2048, temperature=0.2, cac
     if not available():
         raise LLMError("GEMINI_API_KEY is not set (add it to .env)")
     timeout = timeout or (25 if tier == "fast" else 60)
-    gen = {"temperature": temperature, "maxOutputTokens": max_tokens, "responseMimeType": "application/json",
-           "thinkingConfig": {"thinkingLevel": "minimal" if tier == "fast" else "low"}}
+    gen = {
+        "temperature": temperature,
+        "maxOutputTokens": max_tokens,
+        "responseMimeType": "application/json",
+        "thinkingConfig": {"thinkingLevel": "minimal" if tier == "fast" else "low"},
+    }
     last_err = "no model tried"
     for model in chain:
-        body = {"systemInstruction": {"parts": [{"text": system}]},
-                "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-                "generationConfig": dict(gen)}
+        body = {
+            "systemInstruction": {"parts": [{"text": system}]},
+            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+            "generationConfig": dict(gen),
+        }
         for attempt in range(2):
             try:
                 with _gate:

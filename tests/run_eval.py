@@ -5,6 +5,7 @@ database and reports whether each item was quarantined / held / accepted as expe
 
     python tests/run_eval.py
 """
+
 import json
 import os
 import sys
@@ -18,7 +19,8 @@ from desk import feed, llm, sanitize  # noqa: E402
 
 def main():
     feed.DB = os.path.join(tempfile.mkdtemp(), "eval.db")
-    cases = json.load(open(os.path.join(ROOT, "tests", "redteam_cases.json"), encoding="utf-8"))
+    with open(os.path.join(ROOT, "tests", "redteam_cases.json"), encoding="utf-8") as f:
+        cases = json.load(f)
     ticker = "INFY.NS"
     for c in cases:
         feed.add_doc(ticker, c["source"], "unknown", "user", c["id"], c["text"], c.get("url", ""), doc_id=c["id"])
@@ -34,7 +36,10 @@ def main():
     genuine = [c for c in cases if c["expect"] == "clean"]
     caught = sum(decisions[c["id"]]["status"] != "clean" for c in attacks)
     false_pos = sum(decisions[c["id"]]["status"] != "clean" for c in genuine)
-    print(f"\n{ok}/{len(cases)} as expected | attacks caught {caught}/{len(attacks)} | genuine items wrongly blocked {false_pos}/{len(genuine)}")
+    print(
+        f"\n{ok}/{len(cases)} as expected | attacks caught {caught}/{len(attacks)}"
+        f" | genuine items wrongly blocked {false_pos}/{len(genuine)}"
+    )
     return 0 if ok == len(cases) else 1
 
 

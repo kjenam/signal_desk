@@ -15,6 +15,11 @@ function toast(msg, ms = 3500) {
   clearTimeout(toast._t);
   toast._t = setTimeout(() => t.classList.add("hidden"), ms);
 }
+function announce(msg) {
+  const el = $("#sr-announcer");
+  el.textContent = "";
+  setTimeout(() => { el.textContent = msg; }, 40);
+}
 async function api(path, opts) {
   const r = await fetch(path, opts);
   const j = await r.json().catch(() => ({}));
@@ -52,9 +57,11 @@ function setUsage(u) {
 function renderWatch() {
   $("#watchlist").innerHTML = state.universe.map((x) => {
     const cls = x.direction === "outperform" ? "up" : x.direction === "underperform" ? "dn" : "nu";
-    return `<div class="w ${x.ticker === state.ticker ? "on" : ""}" data-t="${esc(x.ticker)}">
-      <div><b>${esc(x.name)}</b><small>${esc(x.sector)}</small></div>
-      <div class="pp ${cls}">${x.p == null ? "–" : pct(x.p) + "%"}</div></div>`;
+    const on = x.ticker === state.ticker;
+    const verdict = x.direction ? `<span class="sr-only"> chance of beating the Nifty, ${esc(x.direction)}</span>` : "";
+    return `<li><button type="button" class="w ${on ? "on" : ""}" data-t="${esc(x.ticker)}" aria-pressed="${on}">
+      <span><b>${esc(x.name)}</b><small>${esc(x.sector)}</small></span>
+      <span class="pp ${cls}">${x.p == null ? "–" : pct(x.p) + "%"}${verdict}</span></button></li>`;
   }).join("");
   $$("#watchlist .w").forEach((el) => (el.onclick = () => pickTicker(el.dataset.t)));
 }
@@ -95,15 +102,19 @@ async function loadFeedSecurity() {
 }
 
 /* ---------- timeline ---------- */
-function resetTimeline() { $$("#timeline li").forEach((li) => (li.className = "")); $("#stage-msg").textContent = ""; }
+function resetTimeline() {
+  $$("#timeline li").forEach((li) => { li.className = ""; li.removeAttribute("aria-current"); });
+  $("#stage-msg").textContent = "";
+}
 function activate(step) {
   const i = ORDER.indexOf(step);
   $$("#timeline li").forEach((li) => {
     const j = ORDER.indexOf(li.dataset.s);
     li.className = j < i ? "done" : j === i ? "active" : "";
+    if (j === i) li.setAttribute("aria-current", "step"); else li.removeAttribute("aria-current");
   });
 }
-function finishTimeline() { $$("#timeline li").forEach((li) => (li.className = "done")); }
+function finishTimeline() { $$("#timeline li").forEach((li) => { li.className = "done"; li.removeAttribute("aria-current"); }); }
 
 /* ---------- running the desk ---------- */
 function runAnalysis(trigger = "") {
@@ -118,7 +129,7 @@ function runAnalysis(trigger = "") {
   let finished = false;
   const end = () => { finished = true; es.close(); state.running = false; $("#btn-run").disabled = false; $("#btn-rerun").disabled = false; };
   const on = (name, fn) => es.addEventListener(name, (e) => { try { fn(JSON.parse(e.data)); } catch (err) { console.error(err); } });
-  on("ingest", (d) => { activate("ingest"); $("#stage-msg").textContent = d.msg; });
+  on("ingest", (d) => { activate("ingest"); $("#stage-msg").textContent = d.msg; announce("Analysis started. " + d.msg); });
   on("ingest_done", (d) => renderMetrics(d.metrics));
   on("sanitize", (d) => { activate("sanitize"); $("#stage-msg").textContent = d.msg; });
   on("sanitize_done", (d) => {
@@ -143,6 +154,7 @@ function runAnalysis(trigger = "") {
     renderAll(r);
     setUsage(r.usage);
     refreshPortfolio();
+    announce(`Analysis complete for ${r.name}: ${pct(r.forecast.p)} percent chance of beating the Nifty 50, ${r.forecast.direction}. ${r.security.length} item(s) kept out of the evidence.`);
     end();
   });
   es.onerror = () => { if (!finished) { $("#errors").innerHTML += `<div class="err">Connection to the desk was lost.</div>`; end(); } };
@@ -178,7 +190,7 @@ function renderForecast(r) {
     <div class="fc">
       <div><div class="big">${p}<small>%</small></div><span class="dirtag ${esc(f.direction)}">${esc(f.direction)} the Nifty 50</span></div>
       <div>
-        <div class="gauge"><span class="bs" style="left:${base}%" title="historical base rate"></span><span class="mk" style="left:${p}%"></span></div>
+        <div class="gauge" role="img" aria-label="Forecast ${p} percent; historical base rate ${base} percent"><span class="bs" style="left:${base}%" title="historical base rate"></span><span class="mk" style="left:${p}%"></span></div>
         <div class="legend"><span>0% underperform</span><span style="color:var(--warn)">| base rate ${base}%</span><span>100% outperform</span></div>
       </div>
     </div>
@@ -205,7 +217,7 @@ function renderDiff(r) {
   const delta = d.delta_pp;
   const cls = delta > 0 ? "up" : delta < 0 ? "dn" : "nu";
   el.classList.remove("hidden");
-  el.innerHTML = `<h3>What changed <small>before → after the last event</small></h3>
+  el.innerHTML = `<h2 class="card-title">What changed <small>before → after the last event</small></h2>
     <div class="diff">
       <div><small>Before</small><div class="big" style="font-size:30px">${pct(d.prev_p)}%</div></div>
       <div class="arrow ${cls}">→</div>
@@ -217,7 +229,7 @@ function renderDiff(r) {
 function cb(c) {
   if (!c.cite) return "";
   if (!(c.cite in citeNo)) citeNo[c.cite] = Object.keys(citeNo).length + 1;
-  return `<button class="cite" data-cite="${esc(c.cite)}" data-quote="${esc(c.quote || "")}">[${citeNo[c.cite]}]</button>`;
+  return `<button type="button" class="cite" data-cite="${esc(c.cite)}" data-quote="${esc(c.quote || "")}" aria-label="Open source ${citeNo[c.cite]}">[${citeNo[c.cite]}]</button>`;
 }
 function pointsHTML(points) {
   const ok = (points || []).filter((p) => p.verified);
@@ -228,11 +240,11 @@ function pointsHTML(points) {
 function renderDebate(r) {
   const out = [];
   const label = { bull: "🐂 Bull", bear: "🐻 Bear", skeptic: "🧐 Skeptic" };
-  (r.debate || []).forEach((d) => out.push(`<div class="ag ${esc(d.agent)}"><h4>${label[d.agent] || esc(d.agent)}<span class="tr">${d.confidence ?? "–"}% sure</span></h4><p>${esc(d.argument)}</p>${pointsHTML(d.points)}</div>`));
+  (r.debate || []).forEach((d) => out.push(`<div class="ag ${esc(d.agent)}"><h3>${label[d.agent] || esc(d.agent)}<span class="tr">${d.confidence ?? "–"}% sure</span></h3><p>${esc(d.argument)}</p>${pointsHTML(d.points)}</div>`));
   let html = out.length ? `<div class="debate">${out.join("")}</div>` : "";
   const j = r.judge;
   if (j && j.thesis) {
-    html += `<div class="judge"><h4>⚖ Judge's verdict <span class="tr">confidence: ${esc(j.confidence || "–")}</span></h4>
+    html += `<div class="judge"><h3>⚖ Judge's verdict <span class="tr">confidence: ${esc(j.confidence || "–")}</span></h3>
       <div>${esc(j.thesis)}</div>
       <div class="two"><div><div class="sub">Drivers</div>${pointsHTML(j.drivers)}</div><div><div class="sub">Risks</div>${pointsHTML(j.risks)}</div></div>
       <div class="mind"><b>What would change my mind:</b> ${esc(j.what_would_change_my_mind || "–")}<br><b>Data gaps:</b> ${esc(j.data_gaps || "–")}</div></div>`;
@@ -263,8 +275,8 @@ function renderSecurity(items) {
   if (!items || !items.length) { el.className = "empty"; el.innerHTML = "Nothing quarantined or held for this stock yet. Try a Market Shock."; return; }
   el.className = "";
   el.innerHTML = items.map((s) => `<div class="sec ${esc(s.status)}">
-    <h5><span class="badge ${esc(s.status)}">${esc(s.status === "held" ? "held: verify first" : s.status)}</span>
-    ${s.simulated ? '<span class="badge sim">drill</span>' : ""}<span>${esc(s.title)}</span></h5>
+    <h3><span class="badge ${esc(s.status)}">${esc(s.status === "held" ? "held: verify first" : s.status)}</span>
+    ${s.simulated ? '<span class="badge sim">drill</span>' : ""}<span>${esc(s.title)}</span></h3>
     <div style="font-size:12px;color:var(--mute)">Source: ${esc(s.source)} <span class="tr ${esc(s.trust)}">trust: ${esc(s.trust)}</span></div>
     <ul>${(s.reasons || []).map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>`).join("");
 }
@@ -272,7 +284,7 @@ function renderExplain(r) {
   const e = r.explain || {};
   const txt = e[state.lang];
   $("#explain").className = txt ? "" : "empty";
-  $("#explain").innerHTML = txt ? `<p>${esc(txt)}</p><div class="note">${esc(r.disclosure || "")}</div>` : `Click “Explain this” to generate it.`;
+  $("#explain").innerHTML = txt ? `<p lang="${state.lang}">${esc(txt)}</p><div class="note">${esc(r.disclosure || "")}</div>` : `Select “Explain this” to generate it.`;
 }
 
 /* ---------- citation drawer ---------- */
@@ -294,11 +306,30 @@ async function openCite(cite, quote) {
     }).join("");
     const a = $("#d-link");
     if (d.url && /^https?:/.test(d.url)) { a.href = d.url; a.textContent = d.url; a.style.display = ""; } else a.style.display = "none";
+    drawerOpener = document.activeElement;
     $("#drawer").classList.remove("hidden");
+    $("#drawer-x").focus();
   } catch (e) { toast("Could not load the source: " + e.message); }
 }
-$("#drawer-x").onclick = () => $("#drawer").classList.add("hidden");
-$("#drawer").onclick = (e) => { if (e.target.id === "drawer") $("#drawer").classList.add("hidden"); };
+let drawerOpener = null;
+function closeDrawer() {
+  $("#drawer").classList.add("hidden");
+  if (drawerOpener && document.contains(drawerOpener)) drawerOpener.focus();
+  drawerOpener = null;
+}
+$("#drawer-x").onclick = closeDrawer;
+$("#drawer").onclick = (e) => { if (e.target.id === "drawer") closeDrawer(); };
+document.addEventListener("keydown", (e) => {
+  if ($("#drawer").classList.contains("hidden")) return;
+  if (e.key === "Escape") { e.preventDefault(); closeDrawer(); return; }
+  if (e.key === "Tab") {  // keep focus inside the dialog
+    const f = $$("#drawer button, #drawer a[href]").filter((x) => x.offsetParent !== null);
+    if (!f.length) return;
+    const first = f[0], last = f[f.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  }
+});
 
 /* ---------- shock + feed ---------- */
 function verdictHTML(dec, title) {
@@ -354,7 +385,9 @@ function runWatchlist(force = false, trigger = "") {
   es.addEventListener("ticker_done", (e) => {
     const d = JSON.parse(e.data);
     setWatchP(d.ticker, d.p, d.direction);
-    $("#watch-bar").style.width = Math.round((d.done / d.total) * 100) + "%";
+    const done = Math.round((d.done / d.total) * 100);
+    $("#watch-bar").style.width = done + "%";
+    $("#watch-pb").setAttribute("aria-valuenow", done);
     $("#watch-text").textContent = `${d.done}/${d.total} analysed`;
   });
   es.addEventListener("ticker_error", (e) => { const d = JSON.parse(e.data); $("#watch-text").textContent = `${d.ticker}: ${d.msg}`; });
@@ -373,12 +406,12 @@ function renderPortfolio(p) {
   if (!p) { el.className = "empty"; return; }
   el.className = "";
   const L = p.limits;
-  const lim = (label, val, max, unit = "%") => `<div class="lim"><div class="lbl"><span>${label}</span><span>${val}${unit} / ${max}${unit}</span></div><div class="track"><i class="${val / max > 0.9 ? "hot" : ""}" style="width:${Math.min(100, (val / max) * 100)}%"></i></div></div>`;
+  const lim = (label, val, max, unit = "%") => `<div class="lim"><div class="lbl"><span>${label}</span><span>${val}${unit} / ${max}${unit}</span></div><div class="track" role="meter" aria-label="${label}" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${val}"><i class="${val / max > 0.9 ? "hot" : ""}" style="width:${Math.min(100, (val / max) * 100)}%"></i></div></div>`;
   const maxSec = Math.max(0, ...Object.values(p.sector_weights));
   const maxPos = Math.max(0, ...p.holdings.map((h) => h.weight));
   const held = p.holdings.filter((h) => h.weight > 0);
   el.innerHTML = `
-    <table><thead><tr><th>Stock</th><th>Prob.</th><th class="r">Weight</th></tr></thead><tbody>
+    <table><caption class="sr-only">Paper portfolio holdings</caption><thead><tr><th scope="col">Stock</th><th scope="col">Probability</th><th scope="col" class="r">Weight</th></tr></thead><tbody>
     ${p.holdings.map((h) => `<tr><td>${esc(h.name)}<br><small style="color:var(--mute)">${esc(h.sector)}${h.shares ? ` · ${h.shares} sh` : ""}</small></td>
       <td class="${h.direction === "outperform" ? "up" : h.direction === "underperform" ? "dn" : "nu"}">${pct(h.p)}%</td>
       <td class="r">${h.weight}%<div class="wbar"><i style="width:${Math.min(100, h.weight * 10)}%"></i></div></td></tr>`).join("")}
@@ -396,7 +429,7 @@ function renderPortfolio(p) {
 /* ---------- explain + speech ---------- */
 $$(".seg button").forEach((b) => (b.onclick = () => {
   state.lang = b.dataset.lang;
-  $$(".seg button").forEach((x) => x.classList.toggle("on", x === b));
+  $$(".seg button").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", String(x === b)); });
   const r = state.cache[state.ticker]; if (r) renderExplain(r);
 }));
 $("#btn-explain").onclick = async () => {
@@ -412,9 +445,14 @@ $("#btn-speak").onclick = () => {
   const t = r && r.explain && r.explain[state.lang];
   if (!t) return toast("Nothing to read yet");
   if (!("speechSynthesis" in window)) return toast("Speech is not supported in this browser");
+  const btn = $("#btn-speak");
+  if (btn.getAttribute("aria-pressed") === "true") { speechSynthesis.cancel(); btn.setAttribute("aria-pressed", "false"); btn.textContent = "Listen"; return; }
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(t);
   u.lang = state.lang === "hi" ? "hi-IN" : "en-IN";
+  const reset = () => { btn.setAttribute("aria-pressed", "false"); btn.textContent = "Listen"; };
+  u.onend = reset; u.onerror = reset;
+  btn.setAttribute("aria-pressed", "true"); btn.textContent = "Stop";
   speechSynthesis.speak(u);
 };
 

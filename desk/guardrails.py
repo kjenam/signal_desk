@@ -1,9 +1,12 @@
 """Output guardrails: education not advice, no promised returns, paper trades only."""
+
 import re
 
-DISCLOSURE = ("Education only, not investment advice. Markets carry risk and you can lose money. "
-              "Forecasts are probabilities, not promises. All trades shown are PAPER trades; no real money, "
-              "no brokerage connection. Do your own research or consult a SEBI-registered adviser.")
+DISCLOSURE = (
+    "Education only, not investment advice. Markets carry risk and you can lose money. "
+    "Forecasts are probabilities, not promises. All trades shown are PAPER trades; no real money, "
+    "no brokerage connection. Do your own research or consult a SEBI-registered adviser."
+)
 
 _BANNED = [
     (r"guaranteed? (returns?|profits?|gains?|upside)", "possible upside (not guaranteed)"),

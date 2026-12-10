@@ -4,6 +4,7 @@ Target: P(stock beats the Nifty 50 over the next ~4 weeks / 20 trading days).
 The base rate is measured from two years of rolling 20-day windows (data.metrics). An LLM that is overconfident
 cannot push the final number far from what history supports: p = base + W * (p_llm - base), clamped.
 """
+
 SHRINK_W = 0.5
 LO, HI = 0.25, 0.75
 
@@ -31,6 +32,13 @@ def blend(p_llm, base_rate, event_adj=0.0):
         direction = "underperform"
     else:
         direction = "neutral"
-    return {"p": round(p, 3), "direction": direction, "base_rate": round(base, 3), "event_adj": round(event_adj, 3),
-            "p_llm": None if p_llm is None else round(p_llm, 3),
-            "horizon": "4 weeks (20 trading days)", "benchmark": "Nifty 50", "note": note}
+    return {
+        "p": round(p, 3),
+        "direction": direction,
+        "base_rate": round(base, 3),
+        "event_adj": round(event_adj, 3),
+        "p_llm": None if p_llm is None else round(p_llm, 3),
+        "horizon": "4 weeks (20 trading days)",
+        "benchmark": "Nifty 50",
+        "note": note,
+    }

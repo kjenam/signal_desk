@@ -3,6 +3,7 @@
 status: pending -> clean | held (unverified rumour) | quarantined (injection / manipulation)
 Only status == "clean" documents ever reach an agent prompt.
 """
+
 import hashlib
 import json
 import os
@@ -54,17 +55,28 @@ def make_id(ticker, source, title, text):
 def add_doc(ticker, source, trust, kind, title, text, url="", published="", simulated=False, doc_id=None, status="pending"):
     doc_id = doc_id or make_id(ticker, source, title, text)
     with _lock, _conn() as c:
-        c.execute("""INSERT OR REPLACE INTO docs
+        c.execute(
+            """INSERT OR REPLACE INTO docs
             (id,ticker,source,trust,kind,title,url,published,text,status,reasons,simulated,added)
             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-                  (doc_id, ticker, source, trust, kind, title, url, published, text, status, "[]",
-                   1 if simulated else 0, time.time()))
+            (doc_id, ticker, source, trust, kind, title, url, published, text, status, "[]", 1 if simulated else 0, time.time()),
+        )
     return doc_id
 
 
-def set_status(doc_id, status, reasons):
+def set_decision(doc_id, status, reasons, trust=None):
+    """Record the sanitiser's verdict (and, if known, the resolved trust tier) for a document."""
     with _lock, _conn() as c:
-        c.execute("UPDATE docs SET status=?, reasons=? WHERE id=?", (status, json.dumps(reasons), doc_id))
+        if trust is None:
+            c.execute("UPDATE docs SET status=?, reasons=? WHERE id=?", (status, json.dumps(reasons), doc_id))
+        else:
+            c.execute("UPDATE docs SET status=?, reasons=?, trust=? WHERE id=?", (status, json.dumps(reasons), trust, doc_id))
+
+
+def reset_to_pending(kind="news"):
+    """Mark documents of one kind as unreviewed so the sanitiser re-checks them (used after changing the rules)."""
+    with _lock, _conn() as c:
+        c.execute("UPDATE docs SET status='pending', reasons='[]' WHERE kind=?", (kind,))
 
 
 def _row(r):
@@ -126,5 +138,4 @@ def delete_user_items():
 
 def log_forecast(ticker, p, direction, base_rate, price, horizon_days=20):
     with _lock, _conn() as c:
-        c.execute("INSERT INTO forecasts VALUES (?,?,?,?,?,?,?)",
-                  (time.time(), ticker, p, direction, base_rate, price, horizon_days))
+        c.execute("INSERT INTO forecasts VALUES (?,?,?,?,?,?,?)", (time.time(), ticker, p, direction, base_rate, price, horizon_days))

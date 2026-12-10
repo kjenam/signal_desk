@@ -5,6 +5,8 @@
   4. every number in the claim text also appears in the quote.
 Anything else is flagged "unsourced" (treated as hallucination) and dropped from the report.
 """
+
+import contextlib
 import difflib
 import re
 import unicodedata
@@ -22,15 +24,17 @@ def _nums(s):
     out = set()
     for m in re.findall(r"\d[\d,]*\.?\d*", s or ""):
         m = m.replace(",", "").rstrip(".")
-        try:
+        with contextlib.suppress(ValueError):
             out.add(str(float(m)))
-        except ValueError:
-            pass
     return out
 
 
-def _quote_in(quote, passage):
-    q, p = _n(quote), _n(passage)
+MIN_FRAGMENT = 8  # characters; stops a trivial fragment such as "the" from matching anywhere
+
+
+def _fragment_in(fragment, passage):
+    """True if one contiguous fragment is in the passage (exact after normalisation, or >=92% fuzzy coverage)."""
+    q, p = _n(fragment), _n(passage)
     if not q:
         return False
     if q in p:
@@ -38,6 +42,14 @@ def _quote_in(quote, passage):
     sm = difflib.SequenceMatcher(None, q, p, autojunk=False)
     covered = sum(b.size for b in sm.get_matching_blocks())
     return covered / len(q) >= 0.92
+
+
+def _quote_in(quote, passage):
+    """A quote may be written as several fragments joined by an ellipsis; every fragment must itself be verbatim."""
+    fragments = [f for f in re.split(r"\.{3}|…", quote or "") if _n(f)]
+    if len(fragments) == 1:
+        return _fragment_in(fragments[0], passage)
+    return bool(fragments) and all(len(_n(f)) >= MIN_FRAGMENT and _fragment_in(f, passage) for f in fragments)
 
 
 def verify_claim(claim):
@@ -67,8 +79,14 @@ def verify_claim(claim):
     if claim_nums and not claim_nums <= (_nums(quote) | _nums(passage)):
         missing = sorted(claim_nums - (_nums(quote) | _nums(passage)))
         return {**out, "verified": False, "reason": "number(s) not in the source: " + ", ".join(missing)}
-    return {**out, "verified": True, "reason": "quote found in cited passage", "doc_title": doc["title"], "doc_source": doc["source"],
-            "passage": passage}
+    return {
+        **out,
+        "verified": True,
+        "reason": "quote found in cited passage",
+        "doc_title": doc["title"],
+        "doc_source": doc["source"],
+        "passage": passage,
+    }
 
 
 def verify_all(claims):
