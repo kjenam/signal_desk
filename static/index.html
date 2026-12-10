@@ -10,22 +10,43 @@
 </head>
 <body>
 <a class="skip" href="#main">Skip to main content</a>
-<div class="disclaimer" role="note" id="disclaimer">Education only, not investment advice. Paper trades only. Forecasts are probabilities, not promises. Markets carry risk.</div>
 
-<header class="top">
-  <div class="brand">
-    <div class="logo" aria-hidden="true">◢</div>
-    <div>
-      <h1>Signal Desk</h1>
-      <p>Right. Sourced. Hard to fool.</p>
+<header class="nav">
+  <div class="nav-in">
+    <a class="brand" href="#top" aria-label="Signal Desk home">
+      <svg class="logo" viewBox="0 0 32 32" width="30" height="30" aria-hidden="true" focusable="false"><rect width="32" height="32" rx="7" fill="#1560f5"/><path d="M7 21l5-6 4 3 8-10" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>Signal Desk</span>
+    </a>
+    <nav class="links" aria-label="Sections">
+      <a href="#c-forecast">Forecast</a>
+      <a href="#c-thesis">Debate</a>
+      <a href="#c-cites">Sources</a>
+      <a href="#c-security">Security</a>
+      <a href="#c-shock">Market Shock</a>
+      <a href="#c-portfolio">Portfolio</a>
+    </nav>
+    <div class="status" role="group" aria-label="System status">
+      <span class="pill" id="pill-llm" role="status">Checking Gemini…</span>
+      <span class="pill" id="pill-cost" title="Estimated Gemini spend this session">$0.000 est.</span>
+      <span class="pill" id="pill-calls" title="LLM calls (cached calls are free)">0 calls</span>
     </div>
   </div>
-  <div class="status" role="group" aria-label="System status">
-    <span class="pill" id="pill-llm" role="status">Checking Gemini…</span>
-    <span class="pill" id="pill-cost" title="Estimated Gemini spend this session">$0.000 est.</span>
-    <span class="pill" id="pill-calls" title="LLM calls (cached calls are free)">0 calls</span>
-  </div>
 </header>
+<div class="disclaimer" role="note" id="disclaimer">Education only, not investment advice. Paper trades only. Forecasts are probabilities, not promises. Markets carry risk.</div>
+
+<section class="intro" id="top" aria-labelledby="h-intro">
+  <p class="tag">Built for first-time Indian investors</p>
+  <h1 id="h-intro">Stock research that shows its sources</h1>
+  <p class="sub-h">AI analysts debate every stock, commit to a probability, and cite each claim. Manipulated or unverified items are kept out.</p>
+  <form class="searchbar" role="search" id="search-form" autocomplete="off">
+    <label for="stock-search" class="sr-only">Search a stock</label>
+    <input id="stock-search" list="stock-list" placeholder="Search a stock, e.g. HDFC Bank" aria-describedby="search-help">
+    <datalist id="stock-list"></datalist>
+    <button type="submit" class="btn primary">Open</button>
+  </form>
+  <p class="sr-only" id="search-help">Type a company name or NSE symbol and press Open.</p>
+  <div class="quick" id="quick" role="group" aria-label="Popular stocks"></div>
+</section>
 
 <div id="sr-announcer" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
 
@@ -35,7 +56,7 @@
     <section class="card" aria-labelledby="h-watch">
       <h2 class="card-title" id="h-watch">Watchlist <small>Nifty 50 leaders</small></h2>
       <ul id="watchlist" class="watch" aria-label="Stocks, choose one to analyse"></ul>
-      <button type="button" class="btn ghost wide" id="btn-watch">Run desk on whole watchlist</button>
+      <button type="button" class="btn ghost wide" id="btn-watch">Run on whole watchlist</button>
       <div class="bar-wrap hidden" id="watch-progress">
         <div class="bar" role="progressbar" aria-label="Watchlist progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="watch-pb"><i id="watch-bar"></i></div>
         <small id="watch-text" aria-live="polite"></small>

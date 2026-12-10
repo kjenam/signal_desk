@@ -39,6 +39,7 @@ async function init() {
   $("#f-ticker").innerHTML = `<option value="MARKET">Whole market (macro / policy)</option>` +
     u.universe.map((x) => `<option value="${esc(x.ticker)}">${esc(x.name)}</option>`).join("");
   renderWatch();
+  renderSearch();
   pickTicker(state.ticker);
   refreshPortfolio();
 }
@@ -51,6 +52,27 @@ function setUsage(u) {
   if (!u) return;
   $("#pill-cost").textContent = `$${u.usd.toFixed(3)} est.`;
   $("#pill-calls").textContent = `${u.calls} calls · ${u.cache_hits} cached`;
+}
+
+/* ---------- search and quick picks ---------- */
+function renderSearch() {
+  $("#stock-list").innerHTML = state.universe.map((x) => `<option value="${esc(x.name)}">${esc(x.ticker.replace(".NS", ""))} · ${esc(x.sector)}</option>`).join("");
+  $("#quick").innerHTML = state.universe.slice(0, 6).map((x) => `<button type="button" data-t="${esc(x.ticker)}">${esc(x.name)}</button>`).join("");
+  $$("#quick button").forEach((b) => (b.onclick = () => openStock(b.dataset.t)));
+  $("#search-form").onsubmit = (e) => {
+    e.preventDefault();
+    const q = $("#stock-search").value.trim().toLowerCase().replace(".ns", "");
+    if (!q) return;
+    const sym = (x) => x.ticker.toLowerCase().replace(".ns", "");
+    const hit = state.universe.find((x) => x.name.toLowerCase() === q || sym(x) === q)
+      || state.universe.find((x) => x.name.toLowerCase().includes(q) || x.sector.toLowerCase().includes(q));
+    if (hit) { openStock(hit.ticker); $("#stock-search").value = ""; }
+    else { toast("No match. Try a name like HDFC Bank or a symbol like TCS."); announce("No stock matched your search."); }
+  };
+}
+function openStock(t) {
+  pickTicker(t);
+  $("#c-forecast").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 /* ---------- watchlist ---------- */
@@ -239,12 +261,12 @@ function pointsHTML(points) {
 }
 function renderDebate(r) {
   const out = [];
-  const label = { bull: "🐂 Bull", bear: "🐻 Bear", skeptic: "🧐 Skeptic" };
+  const label = { bull: "Bull case", bear: "Bear case", skeptic: "Skeptic" };
   (r.debate || []).forEach((d) => out.push(`<div class="ag ${esc(d.agent)}"><h3>${label[d.agent] || esc(d.agent)}<span class="tr">${d.confidence ?? "–"}% sure</span></h3><p>${esc(d.argument)}</p>${pointsHTML(d.points)}</div>`));
   let html = out.length ? `<div class="debate">${out.join("")}</div>` : "";
   const j = r.judge;
   if (j && j.thesis) {
-    html += `<div class="judge"><h3>⚖ Judge's verdict <span class="tr">confidence: ${esc(j.confidence || "–")}</span></h3>
+    html += `<div class="judge"><h3>Judge's verdict <span class="tr">confidence: ${esc(j.confidence || "–")}</span></h3>
       <div>${esc(j.thesis)}</div>
       <div class="two"><div><div class="sub">Drivers</div>${pointsHTML(j.drivers)}</div><div><div class="sub">Risks</div>${pointsHTML(j.risks)}</div></div>
       <div class="mind"><b>What would change my mind:</b> ${esc(j.what_would_change_my_mind || "–")}<br><b>Data gaps:</b> ${esc(j.data_gaps || "–")}</div></div>`;

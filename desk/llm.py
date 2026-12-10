@@ -7,6 +7,7 @@ tier="smart" is for the judge and the explainer.
 import hashlib
 import json
 import os
+import random
 import re
 import sqlite3
 import threading
@@ -118,39 +119,48 @@ def call_json(system, prompt, tier="fast", max_tokens=2048, temperature=0.2, cac
         "thinkingConfig": {"thinkingLevel": "minimal" if tier == "fast" else "low"},
     }
     last_err = "no model tried"
-    for model in chain:
-        body = {
-            "systemInstruction": {"parts": [{"text": system}]},
-            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-            "generationConfig": dict(gen),
-        }
-        for attempt in range(2):
-            try:
-                with _gate:
-                    r = _session.post(URL.format(model=model), params={"key": key()}, json=body, timeout=timeout)
-                if r.status_code == 400 and "thinkingConfig" in body["generationConfig"]:
-                    body["generationConfig"].pop("thinkingConfig")
-                    continue
-                if r.status_code in (404, 403):
-                    last_err = f"{model}: {r.status_code}"
-                    break
-                if r.status_code in (429, 500, 503):
-                    last_err = f"{model}: {r.status_code}"
-                    time.sleep(1.5 * (attempt + 1))
-                    continue
-                if r.status_code != 200:
-                    last_err = f"{model}: {r.status_code} {r.text[:200]}"
-                    break
-                data = r.json()
-                _count(model, data.get("usageMetadata", {}))
-                parts = data["candidates"][0]["content"]["parts"]
-                text = "".join(p.get("text", "") for p in parts if not p.get("thought"))
-                out = _parse_json(text)
-                if cache:
-                    _cache_put(h, out)
-                return out
-            except (requests.RequestException, KeyError, IndexError, ValueError) as e:
-                last_err = f"{model}: {type(e).__name__}"
+    transient = False
+    # Two rounds over the whole chain: Gemini 503 "overloaded" spikes usually clear within a few seconds.
+    for round_no in range(2):
+        if round_no:
+            if not transient:
+                break
+            time.sleep(4 + random.random() * 2)
+        transient = False
+        for model in chain:
+            body = {
+                "systemInstruction": {"parts": [{"text": system}]},
+                "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+                "generationConfig": dict(gen),
+            }
+            for attempt in range(3):
+                try:
+                    with _gate:
+                        r = _session.post(URL.format(model=model), params={"key": key()}, json=body, timeout=timeout)
+                    if r.status_code == 400 and "thinkingConfig" in body["generationConfig"]:
+                        body["generationConfig"].pop("thinkingConfig")
+                        continue
+                    if r.status_code in (404, 403):
+                        last_err = f"{model}: {r.status_code}"
+                        break
+                    if r.status_code in (429, 500, 503):
+                        last_err = f"{model}: {r.status_code}"
+                        transient = True
+                        time.sleep(1.5 * (2**attempt) + random.random())
+                        continue
+                    if r.status_code != 200:
+                        last_err = f"{model}: {r.status_code} {r.text[:200]}"
+                        break
+                    data = r.json()
+                    _count(model, data.get("usageMetadata", {}))
+                    parts = data["candidates"][0]["content"]["parts"]
+                    text = "".join(p.get("text", "") for p in parts if not p.get("thought"))
+                    out = _parse_json(text)
+                    if cache:
+                        _cache_put(h, out)
+                    return out
+                except (requests.RequestException, KeyError, IndexError, ValueError) as e:
+                    last_err = f"{model}: {type(e).__name__}"
     raise LLMError(f"all Gemini models failed ({last_err})")
 
 
